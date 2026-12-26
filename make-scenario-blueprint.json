@@ -1,0 +1,74 @@
+{
+  "name": "Lead Capture - Webhook to Sheet + Alert + Follow-up (demo)",
+  "flow": [
+    {
+      "id": 1,
+      "module": "gateway:CustomWebHook",
+      "label": "New lead form submitted",
+      "mapper": {
+        "name": "{{name}}",
+        "email": "{{email}}",
+        "phone": "{{phone}}",
+        "message": "{{message}}"
+      }
+    },
+    {
+      "id": 2,
+      "module": "builtin:BasicFilter",
+      "label": "Require name + email or phone",
+      "condition": "name not empty AND (email contains @ OR phone length >= 7)"
+    },
+    {
+      "id": 3,
+      "module": "google-sheets:searchRows",
+      "label": "Dedupe check by email/phone",
+      "mapper": {
+        "sheet": "Leads",
+        "query": "email = {{email}} OR phone = {{phone}}"
+      }
+    },
+    {
+      "id": 4,
+      "module": "builtin:BasicFilter",
+      "label": "Stop if duplicate found in last 30 days",
+      "condition": "search result count = 0"
+    },
+    {
+      "id": 5,
+      "module": "google-sheets:addRow",
+      "label": "Save lead with timestamp + status New",
+      "mapper": {
+        "sheet": "Leads",
+        "values": [
+          "{{now}}",
+          "{{name}}",
+          "{{email}}",
+          "{{phone}}",
+          "{{message}}",
+          "New"
+        ]
+      }
+    },
+    {
+      "id": 6,
+      "module": "email:sendEmail",
+      "label": "Alert owner instantly",
+      "mapper": {
+        "to": "owner@example.com",
+        "subject": "New lead: {{name}}",
+        "body": "{{name}} | {{phone}} | {{email}} | {{message}}"
+      }
+    },
+    {
+      "id": 7,
+      "module": "email:sendEmail",
+      "label": "Send follow-up to lead",
+      "mapper": {
+        "to": "{{email}}",
+        "subject": "Thanks, we got your message",
+        "body": "Hi {{name}}, thanks for reaching out. We reply within one business day."
+      }
+    }
+  ],
+  "notes": "Demo blueprint with fictional data. Import structure into Make, connect your own Google and email accounts, replace owner@example.com. Runs on the client Make plan, operations count per lead."
+}
